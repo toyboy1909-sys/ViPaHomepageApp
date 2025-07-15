@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../supabase/supabaseClient';
 import colors from '../theme/colors';
 
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -13,15 +16,30 @@ export default function LoginScreen({ navigation }) {
       return;
     }
 
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    setLoading(true);
 
-    if (error) {
-      Alert.alert('Fehler beim Login', error.message);
-    } else if (!data || !data.session) {
-      Alert.alert('Login fehlgeschlagen', 'Deine Zugangsdaten wurden nicht akzeptiert oder dein Account ist nicht bestätigt.');
-    } else {
-      Alert.alert('Erfolgreich eingeloggt!');
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password
+      });
+
+      if (error) {
+        Alert.alert('Fehler beim Login', error.message);
+        return;
+      }
+
+      if (!data || !data.session) {
+        Alert.alert('Login fehlgeschlagen', 'Deine Zugangsdaten wurden nicht akzeptiert oder dein Account ist nicht bestätigt.');
+        return;
+      }
+
       navigation.replace('Tabs');
+    } catch (err) {
+      console.error('Login Exception:', err);
+      Alert.alert('Fehler', 'Es ist ein unerwarteter Fehler aufgetreten.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -30,8 +48,9 @@ export default function LoginScreen({ navigation }) {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}
     >
-      <ScrollView contentContainerStyle={styles.innerContainer}>
+      <ScrollView contentContainerStyle={styles.innerContainer} keyboardShouldPersistTaps="handled">
         <Text style={styles.header}>ViPa Login</Text>
+
         <TextInput
           placeholder="Email"
           value={email}
@@ -41,17 +60,29 @@ export default function LoginScreen({ navigation }) {
           keyboardType="email-address"
           placeholderTextColor={colors.grayDark}
         />
-        <TextInput
-          placeholder="Passwort"
-          value={password}
-          onChangeText={setPassword}
-          style={styles.input}
-          secureTextEntry
-          placeholderTextColor={colors.grayDark}
-        />
-        <TouchableOpacity style={styles.button} onPress={handleLogin}>
-          <Text style={styles.buttonText}>Einloggen</Text>
+
+        <View style={styles.passwordContainer}>
+          <TextInput
+            placeholder="Passwort"
+            value={password}
+            onChangeText={setPassword}
+            style={styles.passwordInput}
+            secureTextEntry={!showPassword}
+            placeholderTextColor={colors.grayDark}
+          />
+          <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+            <Ionicons
+              name={showPassword ? 'eye-off' : 'eye'}
+              size={24}
+              color={colors.grayDark}
+            />
+          </TouchableOpacity>
+        </View>
+
+        <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={loading}>
+          <Text style={styles.buttonText}>{loading ? 'Bitte warten...' : 'Einloggen'}</Text>
         </TouchableOpacity>
+
         <TouchableOpacity onPress={() => navigation.navigate('Register')}>
           <Text style={styles.link}>Noch kein Konto? Registrieren</Text>
         </TouchableOpacity>
@@ -82,6 +113,19 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 8,
     marginBottom: 16,
+    color: colors.text,
+  },
+  passwordContainer: {
+    flexDirection: 'row',
+    backgroundColor: colors.grayLight,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  passwordInput: {
+    flex: 1,
+    paddingVertical: 12,
     color: colors.text,
   },
   button: {

@@ -1,5 +1,15 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  Alert,
+  ScrollView
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../supabase/supabaseClient';
 import colors from '../theme/colors';
@@ -19,22 +29,43 @@ export default function LoginScreen({ navigation }) {
     setLoading(true);
 
     try {
+      // Login via Supabase Auth
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password
       });
 
       if (error) {
+        console.error('Auth-Error:', error);
         Alert.alert('Fehler beim Login', error.message);
         return;
       }
 
-      if (!data || !data.session) {
-        Alert.alert('Login fehlgeschlagen', 'Deine Zugangsdaten wurden nicht akzeptiert oder dein Account ist nicht bestätigt.');
+      if (!data || !data.session || !data.user) {
+        Alert.alert('Login fehlgeschlagen', 'Zugangsdaten falsch oder Account nicht bestätigt.');
         return;
       }
 
+      const userId = data.user.id;
+
+      // Profil abrufen (Username etc.)
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .single();
+
+      if (profileError || !profile) {
+        console.error('Profile-Error:', profileError);
+        Alert.alert('Fehler', 'Benutzerprofil konnte nicht geladen werden.');
+        return;
+      }
+
+      console.log('✅ Login erfolgreich, Benutzername:', profile.username);
+
+      Alert.alert('Erfolgreich eingeloggt!', `Willkommen ${profile.username}`);
       navigation.replace('Tabs');
+
     } catch (err) {
       console.error('Login Exception:', err);
       Alert.alert('Fehler', 'Es ist ein unerwarteter Fehler aufgetreten.');
@@ -79,7 +110,11 @@ export default function LoginScreen({ navigation }) {
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={loading}>
+        <TouchableOpacity
+          style={styles.button}
+          onPress={handleLogin}
+          disabled={loading}
+        >
           <Text style={styles.buttonText}>{loading ? 'Bitte warten...' : 'Einloggen'}</Text>
         </TouchableOpacity>
 

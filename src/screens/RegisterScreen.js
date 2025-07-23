@@ -1,5 +1,15 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  Alert,
+  ScrollView
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../supabase/supabaseClient';
 import colors from '../theme/colors';
@@ -7,42 +17,47 @@ import colors from '../theme/colors';
 export default function RegisterScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [username, setUsername] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
 
   const handleRegister = async () => {
-    if (!email || !password || !username) {
-      Alert.alert('Fehler', 'Bitte Email, Passwort und Benutzername eingeben!');
+    if (!email || !password) {
+      Alert.alert('Fehler', 'Bitte Email und Passwort eingeben!');
       return;
     }
 
-    setLoading(true);
-
     try {
-      const { data, error } = await supabase.auth.signUp({
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
         email,
-        password
+        password,
       });
 
-      if (error) {
-        Alert.alert('Fehler bei der Registrierung', error.message);
+      if (signUpError) {
+        Alert.alert('Fehler bei der Registrierung', signUpError.message);
         return;
       }
 
-      if (!data || !data.user) {
-        Alert.alert('Registrierung fehlgeschlagen', 'Bitte überprüfe deine Daten.');
-        return;
+      const user = signUpData.user;
+
+      // Fallback: Falls user direkt nicht da, Session holen
+      let userId = user?.id;
+      if (!userId) {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !sessionData.session) {
+          Alert.alert('Fehler', 'Registrierung erfolgreich, aber Nutzer-ID konnte nicht ermittelt werden.');
+          return;
+        }
+        userId = sessionData.session.user.id;
       }
 
-      // ✅ Speichere Benutzername und Email in "profiles" Tabelle
-      const userId = data.user.id;
-      const insertError = await supabase
-        .from('profiles')
-        .insert([{ id: userId, Benutzername: username, Avatar_URL: '', email }]);
+      // Profil in Tabelle speichern
+      const { error: insertError } = await supabase.from('profiles').insert({
+        id: userId, // muss mit der Spalte `id` in deiner profiles-Tabelle übereinstimmen
+        email: email,
+      });
 
-      if (insertError && insertError.error) {
-        console.error('Insert Profile Error:', insertError.error);
+      if (insertError) {
+        Alert.alert('Profil-Fehler', 'Registrierung erfolgreich, aber Profil konnte nicht gespeichert werden.');
+        console.error('Insert error:', insertError);
       }
 
       Alert.alert(
@@ -50,11 +65,9 @@ export default function RegisterScreen({ navigation }) {
         'Bitte bestätige deine E-Mail und logge dich danach ein.'
       );
       navigation.replace('Login');
-    } catch (e) {
-      console.error('Registrierungs-Fehler:', e);
+    } catch (err) {
+      console.error('Registrierungsfehler:', err);
       Alert.alert('Fehler', 'Es ist ein unerwarteter Fehler aufgetreten.');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -65,14 +78,6 @@ export default function RegisterScreen({ navigation }) {
     >
       <ScrollView contentContainerStyle={styles.innerContainer}>
         <Text style={styles.header}>Registrieren</Text>
-
-        <TextInput
-          placeholder="Benutzername"
-          value={username}
-          onChangeText={setUsername}
-          style={styles.input}
-          placeholderTextColor={colors.grayDark}
-        />
 
         <TextInput
           placeholder="Email"
@@ -102,14 +107,8 @@ export default function RegisterScreen({ navigation }) {
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity
-          style={styles.button}
-          onPress={handleRegister}
-          disabled={loading}
-        >
-          <Text style={styles.buttonText}>
-            {loading ? 'Bitte warten...' : 'Konto erstellen'}
-          </Text>
+        <TouchableOpacity style={styles.button} onPress={handleRegister}>
+          <Text style={styles.buttonText}>Konto erstellen</Text>
         </TouchableOpacity>
 
         <TouchableOpacity onPress={() => navigation.navigate('Login')}>

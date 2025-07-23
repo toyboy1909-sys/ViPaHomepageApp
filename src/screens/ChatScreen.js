@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Keyboard,
+  Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../supabase/supabaseClient';
@@ -22,37 +23,69 @@ export default function ChatScreen() {
 
   const fetchMessages = async () => {
     setLoading(true);
-    let { data, error } = await supabase
+    const { data, error } = await supabase
       .from('messages')
       .select('*')
       .order('created_at', { ascending: true });
-    if (!error && data) setMessages(data);
+
+    if (!error && data) {
+      setMessages(data);
+    } else {
+      console.error('Fehler beim Abrufen:', error);
+    }
     setLoading(false);
   };
 
   const sendMessage = async () => {
     if (newMessage.trim() === '') return;
 
-    const { data: userData } = await supabase.auth.getUser();
-    const user_id = userData?.user?.id;
-    const username = userData?.user?.email || 'DemoUser';
+    try {
+      // 1️⃣ Aktuellen User holen
+      const { data: userData, error: userError } = await supabase.auth.getUser();
 
-    if (!user_id) {
-      alert('Du musst eingeloggt sein!');
-      return;
-    }
-
-    await supabase.from('messages').insert([
-      {
-        user_id,
-        username,
-        content: newMessage.trim()
+      if (userError || !userData?.user) {
+        Alert.alert('Fehler', 'Kein eingeloggter Benutzer gefunden.');
+        return;
       }
-    ]);
 
-    setNewMessage('');
-    Keyboard.dismiss();
-    fetchMessages();
+      const userId = userData.user.id;
+
+      // 2️⃣ Benutzername aus Profile-Tabelle holen
+      const { data: profileData, error: profileError } = await supabase
+        .from('profiles')
+        .select('Benutzername')
+        .eq('id', userId)
+        .single();
+
+      if (profileError || !profileData) {
+        Alert.alert('Fehler', 'Benutzername konnte nicht geladen werden.');
+        return;
+      }
+
+      const username = profileData.Benutzername;
+
+      // 3️⃣ Nachricht speichern
+      const { error: insertError } = await supabase.from('messages').insert([
+        {
+          user_id: userId,
+          username,
+          content: newMessage
+        }
+      ]);
+
+      if (insertError) {
+        Alert.alert('Fehler', 'Nachricht konnte nicht gesendet werden.');
+        return;
+      }
+
+      setNewMessage('');
+      Keyboard.dismiss();
+      fetchMessages();
+
+    } catch (err) {
+      console.error('Unerwarteter Fehler:', err);
+      Alert.alert('Fehler', 'Etwas ist schiefgelaufen.');
+    }
   };
 
   useEffect(() => {
@@ -93,7 +126,7 @@ export default function ChatScreen() {
           placeholderTextColor={colors.grayDark}
           multiline
         />
-        <TouchableOpacity onPress={sendMessage} style={styles.sendButton}>
+        <TouchableOpacity onPress={sendMessage} style={styles.sendButton} disabled={loading}>
           <Ionicons name="send" size={24} color={colors.buttonText} />
         </TouchableOpacity>
       </View>

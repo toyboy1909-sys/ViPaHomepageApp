@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import HomeScreen from '../screens/HomeScreen';
 import DiscoverScreen from '../screens/DiscoverScreen';
+import ErlebnisErstellenScreen from '../screens/ErlebnisErstellenScreen'; // 👈 NEU
 import ChatScreen from '../screens/ChatScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import MembershipScreen from '../screens/MembershipScreen';
@@ -31,6 +32,8 @@ export default function TabNavigator() {
             iconName = focused ? 'home' : 'home-outline';
           } else if (route.name === 'Entdecken') {
             iconName = focused ? 'search' : 'search-outline';
+          } else if (route.name === 'Erstellen') {
+            iconName = focused ? 'add-circle' : 'add-circle-outline';
           } else if (route.name === 'Chat') {
             iconName = focused ? 'chatbubble' : 'chatbubble-outline';
           } else if (route.name === 'Profil') {
@@ -45,6 +48,7 @@ export default function TabNavigator() {
     >
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Entdecken" component={DiscoverScreen} />
+      <Tab.Screen name="Erstellen" component={ErlebnisErstellenScreen} />
       <Tab.Screen name="Chat" component={ChatScreen} />
       <Tab.Screen name="Profil" component={ProfileScreen} />
       <Tab.Screen name="Mitgliedschaft" component={MembershipScreen} />

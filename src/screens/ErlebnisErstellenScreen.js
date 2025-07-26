@@ -1,7 +1,19 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, Button, StyleSheet, Alert, ActivityIndicator, ScrollView } from 'react-native';
-import { supabase } from '../supabase/supabase'; // passe ggf. den Pfad an
+import React, { useState, useCallback } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  Button,
+  StyleSheet,
+  Alert,
+  ActivityIndicator,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import { supabase } from '../supabase/supabaseClient';
 import colors from '../theme/colors';
+import { useFocusEffect } from '@react-navigation/native';
 
 export default function ErlebnisErstellenScreen() {
   const [titel, setTitel] = useState('');
@@ -10,37 +22,75 @@ export default function ErlebnisErstellenScreen() {
   const [datum, setDatum] = useState('');
   const [bildUrl, setBildUrl] = useState('');
   const [loading, setLoading] = useState(false);
+  const [rolle, setRolle] = useState(null);
+  const [userId, setUserId] = useState(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      const fetchRolle = async () => {
+        const {
+          data: { user },
+          error: sessionError,
+        } = await supabase.auth.getUser();
+
+        console.log('👤 USER:', user);
+
+        if (sessionError || !user) {
+          console.error('Session Error:', sessionError);
+          return;
+        }
+
+        setUserId(user.id);
+
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .single();
+
+        if (error) {
+          console.error('Role Load Error:', error.message);
+        } else {
+          console.log('🧾 NEU GELADENE ROLLE:', data?.role);
+          setRolle(data.role);
+        }
+      };
+
+      fetchRolle();
+    }, [])
+  );
 
   const handleSpeichern = async () => {
-    setLoading(true);
-
-    // Session holen
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-
-    if (sessionError || !session) {
-      Alert.alert('Fehler', 'Du bist nicht eingeloggt.');
-      setLoading(false);
+    if (rolle !== 'premium' && rolle !== 'organizer') {
+      Alert.alert('Fehler', 'Nur Premium-Mitglieder oder Veranstalter können Erlebnisse erstellen.');
       return;
     }
 
-    const user_id = session.user.id;
+    if (!titel || !beschreibung || !ort || !datum) {
+      Alert.alert('Fehler', 'Bitte alle Pflichtfelder ausfüllen.');
+      return;
+    }
 
-    const { error } = await supabase.from('erlebnisse').insert({
-      titel,
-      beschreibung,
-      ort,
-      datum,
-      bild_url: bildUrl,
-      user_id,
-    });
+    setLoading(true);
+
+    const { error } = await supabase.from('erlebnisse').insert([
+      {
+        titel,
+        beschreibung,
+        ort,
+        datum,
+        bild_url: bildUrl,
+        user_id: userId,
+      },
+    ]);
 
     setLoading(false);
 
     if (error) {
-      Alert.alert('Fehler', 'Beim Speichern ist ein Fehler aufgetreten.');
-      console.error(error);
+      console.error('Insert Fehler:', error.message);
+      Alert.alert('Fehler', 'Speichern fehlgeschlagen.');
     } else {
-      Alert.alert('Erfolg', 'Erlebnis erfolgreich gespeichert!');
+      Alert.alert('Erfolg', 'Erlebnis wurde gespeichert.');
       setTitel('');
       setBeschreibung('');
       setOrt('');
@@ -49,22 +99,77 @@ export default function ErlebnisErstellenScreen() {
     }
   };
 
-  return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Erlebnis erstellen</Text>
-
-      <TextInput placeholder="Titel" value={titel} onChangeText={setTitel} style={styles.input} />
-      <TextInput placeholder="Beschreibung" value={beschreibung} onChangeText={setBeschreibung} style={styles.input} multiline />
-      <TextInput placeholder="Ort" value={ort} onChangeText={setOrt} style={styles.input} />
-      <TextInput placeholder="Datum (YYYY-MM-DD)" value={datum} onChangeText={setDatum} style={styles.input} />
-      <TextInput placeholder="Bild-URL" value={bildUrl} onChangeText={setBildUrl} style={styles.input} />
-
-      {loading ? (
+  if (rolle === null) {
+    return (
+      <View style={styles.centered}>
         <ActivityIndicator size="large" color={colors.primary} />
-      ) : (
-        <Button title="Erlebnis speichern" onPress={handleSpeichern} />
-      )}
-    </ScrollView>
+      </View>
+    );
+  }
+
+  if (rolle !== 'premium' && rolle !== 'organizer') {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.warning}>
+          Nur Premium-Mitglieder oder Veranstalter dürfen Erlebnisse erstellen.
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={styles.heading}>Erlebnis erstellen</Text>
+
+        <TextInput
+          style={styles.input}
+          placeholder="Titel"
+          value={titel}
+          onChangeText={setTitel}
+        />
+        <TextInput
+          style={[styles.input, { height: 100 }]}
+          placeholder="Beschreibung"
+          value={beschreibung}
+          onChangeText={setBeschreibung}
+          multiline
+        />
+        <TextInput
+          style={styles.input}
+          placeholder="Ort"
+          value={ort}
+          onChangeText={setOrt}
+        />
+        <TextInput
+          style={styles.input}
+          placeholder="Datum (Format: 2025-08-15)"
+          value={datum}
+          onChangeText={setDatum}
+        />
+        <TextInput
+          style={styles.input}
+          placeholder="Bild-URL (optional)"
+          value={bildUrl}
+          onChangeText={setBildUrl}
+        />
+
+        {loading ? (
+          <ActivityIndicator size="large" color={colors.primary} />
+        ) : (
+          <Button title="Speichern" onPress={handleSpeichern} color={colors.primary} />
+        )}
+
+        {/* 👇 Füge DAS hinzu */}
+        <View style={{ height: 100 }} />
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -74,20 +179,32 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     flexGrow: 1,
   },
-  title: {
+  heading: {
     fontSize: 24,
-    color: colors.text,
     fontWeight: 'bold',
+    color: colors.primary,
     marginBottom: 20,
     textAlign: 'center',
   },
   input: {
     borderWidth: 1,
-    borderColor: colors.border || '#ccc',
+    borderColor: colors.grayLight,
+    backgroundColor: '#fff',
     padding: 10,
-    marginBottom: 15,
     borderRadius: 8,
-    backgroundColor: colors.input || '#fff',
-    color: colors.text,
+    marginBottom: 12,
+  },
+  warning: {
+    fontSize: 16,
+    color: colors.error,
+    textAlign: 'center',
+    padding: 40,
+  },
+  centered: {
+    flex: 1,
+    backgroundColor: colors.background,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
   },
 });

@@ -1,8 +1,63 @@
-import React from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, Image, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import colors from '../theme/colors';
+import { supabase } from '../supabase/supabaseClient';
+import { deleteLoginCredentials } from '../utils/secureStore'; // ✅ Import hinzugefügt
 
 export default function ProfileScreen({ navigation }) {
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      const {
+        data: { user },
+        error: sessionError
+      } = await supabase.auth.getUser();
+
+      if (sessionError || !user) {
+        console.error('Session Error:', sessionError);
+        setLoading(false);
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('username, email, role')
+        .eq('id', user.id)
+        .single();
+
+      if (error) {
+        console.error('Profile Load Error:', error.message);
+      } else {
+        setProfile(data);
+      }
+
+      setLoading(false);
+    };
+
+    fetchProfile();
+  }, []);
+
+  const handleLogout = async () => {
+    try {
+      await deleteLoginCredentials(); // 🧹 gespeicherte Login-Daten löschen
+      await supabase.auth.signOut();  // 🔒 Supabase Session beenden
+      // Kein navigation.replace nötig!
+    } catch (error) {
+      console.error('Logout-Fehler:', error.message);
+      Alert.alert('Fehler', 'Logout fehlgeschlagen.');
+    }
+  };
+
+  if (loading) {
+    return (
+      <View style={styles.container}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <Image
@@ -10,14 +65,15 @@ export default function ProfileScreen({ navigation }) {
         style={styles.avatar}
         resizeMode="contain"
       />
-      <Text style={styles.username}>Harun TOY</Text>
-      <Text style={styles.email}>harun@example.com</Text>
+      <Text style={styles.username}>{profile?.username || 'Benutzername fehlt'}</Text>
+      <Text style={styles.email}>{profile?.email}</Text>
+      <Text style={styles.role}>Rolle: {profile?.role}</Text>
 
       <TouchableOpacity style={styles.button}>
         <Text style={styles.buttonText}>Profil bearbeiten</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={[styles.button, styles.logoutButton]}>
+      <TouchableOpacity style={[styles.button, styles.logoutButton]} onPress={handleLogout}>
         <Text style={styles.buttonText}>Logout</Text>
       </TouchableOpacity>
     </View>
@@ -47,6 +103,11 @@ const styles = StyleSheet.create({
   email: {
     fontSize: 16,
     color: colors.grayDark,
+    marginBottom: 4,
+  },
+  role: {
+    fontSize: 14,
+    color: colors.grayMedium,
     marginBottom: 20,
   },
   button: {

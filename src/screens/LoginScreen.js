@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -8,17 +8,38 @@ import {
   TouchableOpacity,
   StyleSheet,
   Alert,
-  ScrollView
+  ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../supabase/supabaseClient';
 import colors from '../theme/colors';
+import { useGoogleAuth } from '../utils/googleAuth'; // Google Login Hook
+
+
+// 👇 RICHTIG: benannte Funktionen importieren
+import {
+  saveLoginCredentials,
+  loadLoginCredentials,
+  deleteLoginCredentials,
+} from '../utils/secureStore';
 
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const { promptAsync } = useGoogleAuth();
+
+
+  // ✅ Beim Start gespeicherte Login-Daten laden
+  useEffect(() => {
+    const init = async () => {
+      const { email: storedEmail, password: storedPassword } = await loadLoginCredentials();
+      if (storedEmail) setEmail(storedEmail);
+      if (storedPassword) setPassword(storedPassword);
+    };
+    init();
+  }, []);
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -29,10 +50,9 @@ export default function LoginScreen({ navigation }) {
     setLoading(true);
 
     try {
-      // Login via Supabase Auth
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
-        password
+        password,
       });
 
       if (error) {
@@ -48,7 +68,6 @@ export default function LoginScreen({ navigation }) {
 
       const userId = data.user.id;
 
-      // Profil abrufen (Username etc.)
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
         .select('*')
@@ -61,11 +80,12 @@ export default function LoginScreen({ navigation }) {
         return;
       }
 
+      // ✅ Login-Daten sichern
+      await saveLoginCredentials(email, password);
+
       console.log('✅ Login erfolgreich, Benutzername:', profile.username);
-
-      Alert.alert('Erfolgreich eingeloggt!', `Willkommen ${profile.username}`);
+      Alert.alert('Erfolgreich eingeloggt!', `Willkommen ${profile.username || ''}`);
       navigation.replace('Tabs');
-
     } catch (err) {
       console.error('Login Exception:', err);
       Alert.alert('Fehler', 'Es ist ein unerwarteter Fehler aufgetreten.');
@@ -98,7 +118,7 @@ export default function LoginScreen({ navigation }) {
             value={password}
             onChangeText={setPassword}
             style={styles.passwordInput}
-            secureTextEntry={!showPassword}
+          secureTextEntry={!showPassword}
             placeholderTextColor={colors.grayDark}
           />
           <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
@@ -116,6 +136,13 @@ export default function LoginScreen({ navigation }) {
           disabled={loading}
         >
           <Text style={styles.buttonText}>{loading ? 'Bitte warten...' : 'Einloggen'}</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.button, { backgroundColor: '#4285F4' }]} // Google-Blau
+          onPress={promptAsync}
+        >
+          <Text style={styles.buttonText}>Mit Google einloggen</Text>
         </TouchableOpacity>
 
         <TouchableOpacity onPress={() => navigation.navigate('Register')}>

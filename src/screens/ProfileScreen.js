@@ -73,6 +73,24 @@ export default function ProfileScreen({ navigation }) {
         <Text style={styles.buttonText}>Profil bearbeiten</Text>
       </TouchableOpacity>
 
+      {profile?.role === 'organizer' && (
+        <>
+          <TouchableOpacity
+            style={styles.button}
+            onPress={() => navigation.navigate('CreateEvent', { user: profile })}
+          >
+            <Text style={styles.buttonText}>Neues Event erstellen</Text>
+          </TouchableOpacity>
+      
+          <TouchableOpacity
+            style={styles.button}
+            onPress={() => navigation.navigate('MyEvents', { user: profile })}
+          >
+            <Text style={styles.buttonText}>Meine Events</Text>
+          </TouchableOpacity>
+        </>  
+      )}
+
       <TouchableOpacity style={[styles.button, styles.logoutButton]} onPress={handleLogout}>
         <Text style={styles.buttonText}>Logout</Text>
       </TouchableOpacity>

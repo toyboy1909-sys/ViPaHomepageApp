@@ -18,10 +18,11 @@ export default function RegisterScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [username, setUsername] = useState('');
 
   const handleRegister = async () => {
-    if (!email || !password) {
-      Alert.alert('Fehler', 'Bitte Email und Passwort eingeben!');
+    if (!email || !password || !username) {
+      Alert.alert('Fehler', 'Bitte Email, Passwort und Benutzername eingeben!');
       return;
     }
 
@@ -36,14 +37,13 @@ export default function RegisterScreen({ navigation }) {
         return;
       }
 
-      const user = signUpData.user;
+      let userId = signUpData?.user?.id;
 
-      // Fallback: Falls user direkt nicht da, Session holen
-      let userId = user?.id;
+      // Falls user direkt nicht zurückkommt, Session holen
       if (!userId) {
         const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError || !sessionData.session) {
-          Alert.alert('Fehler', 'Registrierung erfolgreich, aber Nutzer-ID konnte nicht ermittelt werden.');
+        if (sessionError || !sessionData?.session?.user?.id) {
+          Alert.alert('Fehler', 'Registrierung erfolgreich, aber Benutzer-ID konnte nicht ermittelt werden.');
           return;
         }
         userId = sessionData.session.user.id;
@@ -51,13 +51,15 @@ export default function RegisterScreen({ navigation }) {
 
       // Profil in Tabelle speichern
       const { error: insertError } = await supabase.from('profiles').insert({
-        id: userId, // muss mit der Spalte `id` in deiner profiles-Tabelle übereinstimmen
+        id: userId,
         email: email,
+        username,
+        role: 'free', // optional, falls du das dort auch setzen willst
       });
 
       if (insertError) {
-        Alert.alert('Profil-Fehler', 'Registrierung erfolgreich, aber Profil konnte nicht gespeichert werden.');
         console.error('Insert error:', insertError);
+        Alert.alert('Profil-Fehler', 'Registrierung war erfolgreich, aber dein Profil konnte nicht gespeichert werden.');
       }
 
       Alert.alert(
@@ -67,7 +69,7 @@ export default function RegisterScreen({ navigation }) {
       navigation.replace('Login');
     } catch (err) {
       console.error('Registrierungsfehler:', err);
-      Alert.alert('Fehler', 'Es ist ein unerwarteter Fehler aufgetreten.');
+      Alert.alert('Fehler', 'Ein unerwarteter Fehler ist aufgetreten.');
     }
   };
 
@@ -75,9 +77,19 @@ export default function RegisterScreen({ navigation }) {
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 80}
     >
-      <ScrollView contentContainerStyle={styles.innerContainer}>
+      <ScrollView contentContainerStyle={styles.innerContainer} keyboardShouldPersistTaps="handled">
         <Text style={styles.header}>Registrieren</Text>
+
+        <TextInput
+          placeholder="Benutzername"
+          value={username}
+          onChangeText={setUsername}
+          style={styles.input}
+          autoCapitalize="none"
+          placeholderTextColor={colors.grayDark}
+        />
 
         <TextInput
           placeholder="Email"

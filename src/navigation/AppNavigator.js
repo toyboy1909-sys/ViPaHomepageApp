@@ -8,6 +8,8 @@ import TabNavigator from './TabNavigator';
 import EventDetailScreen from '../screens/EventDetailScreen';
 import LoginScreen from '../screens/LoginScreen';
 import RegisterScreen from '../screens/RegisterScreen';
+import CreateEventScreen from '../screens/CreateEventScreen';
+import MyEventsScreen from '../screens/MyEventsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -46,6 +48,8 @@ export default function AppNavigator() {
           <>
             <Stack.Screen name="Tabs" component={TabNavigator} />
             <Stack.Screen name="EventDetail" component={EventDetailScreen} />
+            <Stack.Screen name="CreateEvent" component={CreateEventScreen} options={{ title: 'Event erstellen' }} />
+            <Stack.Screen name="MyEvents" component={MyEventsScreen} options={{ title: 'Meine Events' }} />
           </>
         ) : (
           <>

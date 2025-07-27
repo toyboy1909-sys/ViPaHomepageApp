@@ -1,6 +1,19 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, FlatList, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  FlatList,
+  TouchableOpacity,
+  Image,
+  ActivityIndicator,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
 import colors from '../theme/colors';
+import { supabase } from '../supabase/supabaseClient';
 
 const categories = [
   { id: '1', title: 'Alle' },
@@ -10,90 +23,127 @@ const categories = [
   { id: '5', title: 'Urlaub' },
 ];
 
-const events = [
-  { id: '1', title: 'Open Air Konzert', date: '12.08.2025', location: 'Berlin', category: 'Konzerte' },
-  { id: '2', title: 'Basketball Turnier', date: '22.08.2025', location: 'München', category: 'Sport' },
-  { id: '3', title: 'Camping Wochenende', date: '01.09.2025', location: 'Schwarzwald', category: 'Camping' },
-  { id: '4', title: 'Strandurlaub', date: '15.09.2025', location: 'Mallorca', category: 'Urlaub' },
-];
-
 export default function DiscoverScreen({ navigation }) {
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Alle');
 
-  const filteredEvents = events.filter(event => {
-    const matchCategory = selectedCategory === 'Alle' || event.category === selectedCategory;
-    const matchSearch = event.title.toLowerCase().includes(searchQuery.toLowerCase());
+  useEffect(() => {
+    const fetchEvents = async () => {
+      const { data, error } = await supabase
+        .from('events')
+        .select('*')
+        .order('date', { ascending: true });
+
+      if (error) {
+        console.error('Fehler beim Laden der Events:', error.message);
+      } else {
+        setEvents(data);
+      }
+
+      setLoading(false);
+    };
+
+    fetchEvents();
+  }, []);
+
+  const filteredEvents = events.filter((event) => {
+    const matchCategory =
+      selectedCategory === 'Alle' || event.category === selectedCategory;
+    const matchSearch = event.title
+      .toLowerCase()
+      .includes(searchQuery.toLowerCase());
     return matchCategory && matchSearch;
   });
 
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={{ marginTop: 10 }}>Lade Events...</Text>
+      </View>
+    );
+  }
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.header}>Entdecken</Text>
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 80}
+    >
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={styles.header}>Entdecken</Text>
 
-      <TextInput
-        placeholder="Suche Events..."
-        style={styles.searchInput}
-        placeholderTextColor={colors.grayDark}
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-      />
+        <TextInput
+          placeholder="Suche Events..."
+          style={styles.searchInput}
+          placeholderTextColor={colors.grayDark}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+        />
 
-      <FlatList
-        data={categories}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            style={[
-              styles.categoryButton,
-              selectedCategory === item.title && styles.categoryButtonActive
-            ]}
-            onPress={() => setSelectedCategory(item.title)}
-          >
-            <Text
+        <FlatList
+          data={categories}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <TouchableOpacity
               style={[
-                styles.categoryText,
-                selectedCategory === item.title && styles.categoryTextActive
+                styles.categoryButton,
+                selectedCategory === item.title && styles.categoryButtonActive,
               ]}
+              onPress={() => setSelectedCategory(item.title)}
             >
-              {item.title}
-            </Text>
-          </TouchableOpacity>
-        )}
-        style={styles.categoriesList}
-      />
+              <Text
+                style={[
+                  styles.categoryText,
+                  selectedCategory === item.title && styles.categoryTextActive,
+                ]}
+              >
+                {item.title}
+              </Text>
+            </TouchableOpacity>
+          )}
+          style={styles.categoriesList}
+        />
 
-      <FlatList
-        data={filteredEvents}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
+        {filteredEvents.map((item) => (
           <TouchableOpacity
+            key={item.id}
             style={styles.eventItem}
-            onPress={() =>
-              navigation.navigate('EventDetail', { event: item })
-            }
+            onPress={() => {
+              navigation.navigate('EventDetail', { event: item });
+            }}
           >
+            {item.image_url ? (
+              <Image
+                source={{ uri: item.image_url }}
+                style={styles.eventImage}
+                resizeMode="cover"
+              />
+            ) : null}
             <Text style={styles.eventTitle}>{item.title}</Text>
             <Text style={styles.eventDetails}>
               {item.date} – {item.location}
             </Text>
           </TouchableOpacity>
-
-        )}
-        style={styles.eventsList}
-      />
-    </View>
+        ))}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
     backgroundColor: colors.background,
     paddingHorizontal: 16,
     paddingTop: 40,
+    paddingBottom: 40,
   },
   header: {
     fontSize: 26,
@@ -128,9 +178,6 @@ const styles = StyleSheet.create({
     color: colors.buttonText,
     fontWeight: 'bold',
   },
-  eventsList: {
-    flex: 1,
-  },
   eventItem: {
     backgroundColor: colors.grayLight,
     borderRadius: 8,
@@ -146,5 +193,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.grayDark,
     marginTop: 4,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  eventImage: {
+    width: '100%',
+    height: 180,
+    borderRadius: 8,
+    marginBottom: 10,
   },
 });

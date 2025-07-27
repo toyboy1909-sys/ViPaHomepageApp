@@ -53,7 +53,7 @@ export default function ChatScreen() {
       // 2️⃣ Benutzername aus Profile-Tabelle holen
       const { data: profileData, error: profileError } = await supabase
         .from('profiles')
-        .select('Benutzername')
+        .select('username,role')
         .eq('id', userId)
         .single();
 
@@ -62,7 +62,14 @@ export default function ChatScreen() {
         return;
       }
 
-      const username = profileData.Benutzername;
+      const username = profileData.username ?? profileData.email; //Fallback
+      const role = profileData.role;
+
+      const allowedRoles = ['free', 'premium', 'organizer'];
+      if (!allowedRoles.includes(role)) {
+        Alert.alert('Zugriff verweigert', 'Nur registrierte Nutzer dürfen Nachrichten senden.');
+        return;
+      }
 
       // 3️⃣ Nachricht speichern
       const { error: insertError } = await supabase.from('messages').insert([
@@ -110,7 +117,9 @@ export default function ChatScreen() {
         keyExtractor={(item) => item.id?.toString()}
         renderItem={({ item }) => (
           <View style={styles.message}>
-            <Text style={styles.username}>{item.username}:</Text>
+            <Text style={styles.username}>
+              {(item.username ?? item.email) + ':'}
+            </Text>
             <Text>{item.content}</Text>
           </View>
         )}

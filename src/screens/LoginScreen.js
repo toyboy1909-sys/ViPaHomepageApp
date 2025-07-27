@@ -13,10 +13,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../supabase/supabaseClient';
 import colors from '../theme/colors';
-import { useGoogleAuth } from '../utils/googleAuth'; // Google Login Hook
+import { useGoogleAuth } from '../utils/googleAuth';
 
-
-// 👇 RICHTIG: benannte Funktionen importieren
+// 👇 Login-Daten speichern/laden
 import {
   saveLoginCredentials,
   loadLoginCredentials,
@@ -30,8 +29,6 @@ export default function LoginScreen({ navigation }) {
   const [loading, setLoading] = useState(false);
   const { promptAsync } = useGoogleAuth();
 
-
-  // ✅ Beim Start gespeicherte Login-Daten laden
   useEffect(() => {
     const init = async () => {
       const { email: storedEmail, password: storedPassword } = await loadLoginCredentials();
@@ -50,10 +47,7 @@ export default function LoginScreen({ navigation }) {
     setLoading(true);
 
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
       if (error) {
         console.error('Auth-Error:', error);
@@ -80,12 +74,14 @@ export default function LoginScreen({ navigation }) {
         return;
       }
 
-      // ✅ Login-Daten sichern
       await saveLoginCredentials(email, password);
 
       console.log('✅ Login erfolgreich, Benutzername:', profile.username);
       Alert.alert('Erfolgreich eingeloggt!', `Willkommen ${profile.username || ''}`);
-      navigation.replace('Tabs');
+
+      // ❌ Kein manuelles Navigation nötig! Session wird vom AppNavigator erkannt.
+      // navigation.reset({ index: 0, routes: [{ name: 'Tabs' }] });
+
     } catch (err) {
       console.error('Login Exception:', err);
       Alert.alert('Fehler', 'Es ist ein unerwarteter Fehler aufgetreten.');
@@ -118,7 +114,7 @@ export default function LoginScreen({ navigation }) {
             value={password}
             onChangeText={setPassword}
             style={styles.passwordInput}
-          secureTextEntry={!showPassword}
+            secureTextEntry={!showPassword}
             placeholderTextColor={colors.grayDark}
           />
           <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
@@ -139,7 +135,7 @@ export default function LoginScreen({ navigation }) {
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.button, { backgroundColor: '#4285F4' }]} // Google-Blau
+          style={[styles.button, { backgroundColor: '#4285F4' }]}
           onPress={promptAsync}
         >
           <Text style={styles.buttonText}>Mit Google einloggen</Text>

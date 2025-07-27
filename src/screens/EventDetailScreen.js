@@ -1,41 +1,54 @@
 import React from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity, ScrollView } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Image,
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+  SafeAreaView,
+} from 'react-native';
 import colors from '../theme/colors';
 
-export default function EventDetailScreen({ route, navigation }) {
-  const { event } = route.params || {
-    event: {
-      title: 'Open Air Festival 2025',
-      date: '15.08.2025',
-      location: 'Berlin',
-      description:
-        'Erlebe ein unvergessliches Festival mit Top-Acts und coolen Vibes. Foodtrucks, Chill-Areas und mehr!',
-      image: 'https://via.placeholder.com/400x200.png?text=Event+Bild',
-    },
+export default function EventDetailScreen({ route }) {
+  const { event } = route.params;
+
+  const handleJoin = () => {
+    Alert.alert('Teilnahme bestätigt!', 'Du hast dich erfolgreich für das Event angemeldet.');
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Image source={{ uri: event.image }} style={styles.image} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScrollView contentContainerStyle={styles.container}>
+        {event?.image_url ? (
+          <Image source={{ uri: event.image_url }} style={styles.image} />
+        ) : null}
 
-      <Text style={styles.title}>{event.title}</Text>
-      <Text style={styles.dateLocation}>
-        {event.date} – {event.location}
-      </Text>
+        <Text style={styles.title}>{event?.title || 'Titel fehlt'}</Text>
 
-      <Text style={styles.description}>{event.description}</Text>
+        <Text style={styles.dateLocation}>
+          {event?.date || 'Datum fehlt'} – {event?.location || 'Ort fehlt'}
+        </Text>
 
-      <TouchableOpacity style={styles.button} onPress={() => alert('Teilgenommen!')}>
-        <Text style={styles.buttonText}>Teilnehmen</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        <Text style={styles.category}>Kategorie: {event?.category || 'Nicht angegeben'}</Text>
+
+        <Text style={styles.description}>
+          {event?.description ? event.description : 'Keine Beschreibung vorhanden.'}
+        </Text>
+
+        <TouchableOpacity style={styles.button} onPress={handleJoin}>
+          <Text style={styles.buttonText}>Teilnehmen</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.background,
     padding: 16,
+    backgroundColor: colors.background,
   },
   image: {
     width: '100%',
@@ -52,6 +65,11 @@ const styles = StyleSheet.create({
   dateLocation: {
     fontSize: 16,
     color: colors.grayDark,
+    marginBottom: 8,
+  },
+  category: {
+    fontSize: 14,
+    color: colors.primary,
     marginBottom: 16,
   },
   description: {

@@ -11,6 +11,7 @@ import RegisterScreen from '../screens/RegisterScreen';
 import CreateEventScreen from '../screens/CreateEventScreen';
 import MyEventsScreen from '../screens/MyEventsScreen';
 import EditProfileScreen from '../screens/EditProfileScreen';
+import CreatePostScreen from '../screens/CreatePostScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -45,13 +46,12 @@ export default function AppNavigator() {
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {session ? (
-          // 👇 richtig: mehrere Screens in Fragment verpackt
           <>
             <Stack.Screen name="Tabs" component={TabNavigator} />
-            <Stack.Screen name="EventDetail" component={EventDetailScreen} />
+            <Stack.Screen name="EventDetailScreen" component={EventDetailScreen} />
             <Stack.Screen name="CreateEvent" component={CreateEventScreen} options={{ title: 'Event erstellen' }} />
             <Stack.Screen name="MyEvents" component={MyEventsScreen} options={{ title: 'Meine Events' }} />
-            <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Profil bearbeiten' }} /> {/* ✅ HINZUGEFÜGT */}
+            <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Profil bearbeiten' }} />
           </>
         ) : (
           <>

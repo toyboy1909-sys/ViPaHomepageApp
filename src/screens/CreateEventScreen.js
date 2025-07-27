@@ -7,13 +7,14 @@ import {
   TouchableOpacity,
   Alert,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { supabase } from '../supabase/supabaseClient';
 import colors from '../theme/colors';
-import { KeyboardAvoidingView, Platform } from 'react-native';
 
 export default function CreateEventScreen({ navigation, route }) {
-  const { user } = route.params; // Organizer-Daten aus Session übergeben
+  const { user } = route.params;
 
   const [title, setTitle] = useState('');
   const [date, setDate] = useState('');
@@ -37,12 +38,23 @@ export default function CreateEventScreen({ navigation, route }) {
         image_url: imageUrl,
         description,
         created_by: user.email,
+        organizer_id: user.id, // Falls du organizer_id speicherst (optional)
       },
     ]);
 
     if (error) {
       Alert.alert('Fehler beim Speichern', error.message);
     } else {
+      // Punkte vergeben: +15
+      const { error: pointsError } = await supabase.rpc('add_user_points', {
+        input_user_id: user.id,
+        input_points: 15,
+      });
+
+      if (pointsError) {
+        console.error('Punkte konnten nicht gespeichert werden:', pointsError.message);
+      }
+
       Alert.alert('Erfolg', 'Event wurde erstellt!');
       navigation.goBack();
     }
@@ -52,54 +64,53 @@ export default function CreateEventScreen({ navigation, route }) {
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={{ flex: 1 }}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 100:80}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 80}
     >
       <ScrollView contentContainerStyle={styles.container}>
+        <Text style={styles.header}>Neues Event erstellen</Text>
 
-      <Text style={styles.header}>Neues Event erstellen</Text>
+        <TextInput
+          placeholder="Titel *"
+          style={styles.input}
+          value={title}
+          onChangeText={setTitle}
+        />
+        <TextInput
+          placeholder="Datum (z. B. 2025-09-15) *"
+          style={styles.input}
+          value={date}
+          onChangeText={setDate}
+        />
+        <TextInput
+          placeholder="Ort *"
+          style={styles.input}
+          value={location}
+          onChangeText={setLocation}
+        />
+        <TextInput
+          placeholder="Kategorie (z. B. Konzerte) *"
+          style={styles.input}
+          value={category}
+          onChangeText={setCategory}
+        />
+        <TextInput
+          placeholder="Bild-URL (optional)"
+          style={styles.input}
+          value={imageUrl}
+          onChangeText={setImageUrl}
+        />
+        <TextInput
+          placeholder="Beschreibung (optional)"
+          style={[styles.input, { height: 100 }]}
+          multiline
+          value={description}
+          onChangeText={setDescription}
+        />
 
-      <TextInput
-        placeholder="Titel *"
-        style={styles.input}
-        value={title}
-        onChangeText={setTitle}
-      />
-      <TextInput
-        placeholder="Datum (z. B. 2025-09-15) *"
-        style={styles.input}
-        value={date}
-        onChangeText={setDate}
-      />
-      <TextInput
-        placeholder="Ort *"
-        style={styles.input}
-        value={location}
-        onChangeText={setLocation}
-      />
-      <TextInput
-        placeholder="Kategorie (z. B. Konzerte) *"
-        style={styles.input}
-        value={category}
-        onChangeText={setCategory}
-      />
-      <TextInput
-        placeholder="Bild-URL (optional)"
-        style={styles.input}
-        value={imageUrl}
-        onChangeText={setImageUrl}
-      />
-      <TextInput
-        placeholder="Beschreibung (optional)"
-        style={[styles.input, { height: 100 }]}
-        multiline
-        value={description}
-        onChangeText={setDescription}
-      />
-
-      <TouchableOpacity style={styles.button} onPress={handleSubmit}>
-        <Text style={styles.buttonText}>Event speichern</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        <TouchableOpacity style={styles.button} onPress={handleSubmit}>
+          <Text style={styles.buttonText}>Event speichern</Text>
+        </TouchableOpacity>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }

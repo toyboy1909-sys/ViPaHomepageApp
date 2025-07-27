@@ -14,19 +14,21 @@ import {
 import colors from '../theme/colors';
 import { supabase } from '../supabase/supabaseClient';
 
-const categories = [
-  { id: '1', title: 'Alle' },
-  { id: '2', title: 'Konzerte' },
-  { id: '3', title: 'Sport' },
-  { id: '4', title: 'Camping' },
-  { id: '5', title: 'Urlaub' },
-];
-
-export default function DiscoverScreen({ navigation }) {
+export default function DiscoverScreen({ route, navigation }) {
+  const { category } = route.params || {};
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('Alle');
+  const [selectedCategory, setSelectedCategory] = useState(category || 'Alle');
+
+  const categories = [
+    { id: '1', title: 'Alle' },
+    { id: '2', title: 'Konzerte' },
+    { id: '3', title: 'Sport' },
+    { id: '4', title: 'Camping' },
+    { id: '5', title: 'Urlaub' },
+    { id: '6', title: 'Events' },
+  ];
 
   useEffect(() => {
     const fetchEvents = async () => {
@@ -40,6 +42,7 @@ export default function DiscoverScreen({ navigation }) {
       } else {
         console.error('Fehler beim Laden der Events:', error?.message);
       }
+
       setLoading(false);
     };
 
@@ -47,11 +50,8 @@ export default function DiscoverScreen({ navigation }) {
   }, []);
 
   const filteredEvents = events.filter((event) => {
-    const matchCategory =
-      selectedCategory === 'Alle' || event.category === selectedCategory;
-    const matchSearch = event.title
-      .toLowerCase()
-      .includes(searchQuery.toLowerCase());
+    const matchCategory = selectedCategory === 'Alle' || event.category === selectedCategory;
+    const matchSearch = event.title.toLowerCase().includes(searchQuery.toLowerCase());
     return matchCategory && matchSearch;
   });
 
@@ -110,16 +110,14 @@ export default function DiscoverScreen({ navigation }) {
                 <TouchableOpacity
                   style={[
                     styles.categoryButton,
-                    selectedCategory === item.title &&
-                      styles.categoryButtonActive,
+                    selectedCategory === item.title && styles.categoryButtonActive,
                   ]}
                   onPress={() => setSelectedCategory(item.title)}
                 >
                   <Text
                     style={[
                       styles.categoryText,
-                      selectedCategory === item.title &&
-                        styles.categoryTextActive,
+                      selectedCategory === item.title && styles.categoryTextActive,
                     ]}
                   >
                     {item.title}

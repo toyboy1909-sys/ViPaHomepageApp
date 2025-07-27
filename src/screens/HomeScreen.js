@@ -25,12 +25,15 @@ const events = [
   { id: '3', title: 'Camping Wochenende', date: '01.09.2025', location: 'Schwarzwald' },
 ];
 
-export default function HomeScreen() {
+export default function HomeScreen({ navigation }) {
   const renderEvent = ({ item }) => (
-    <View style={styles.eventItem}>
+    <TouchableOpacity
+      style={styles.eventItem}
+      onPress={() => navigation.navigate('EventDetail', { event: item })}
+    >
       <Text style={styles.eventTitle}>{item.title}</Text>
       <Text style={styles.eventDetails}>{item.date} – {item.location}</Text>
-    </View>
+    </TouchableOpacity>    
   );
 
   return (
@@ -59,7 +62,10 @@ export default function HomeScreen() {
               horizontal
               keyExtractor={(item) => item.id}
               renderItem={({ item }) => (
-                <TouchableOpacity style={styles.categoryItem}>
+                <TouchableOpacity
+                  style={styles.categoryItem}
+                  onPress={() => navigation.navigate('Discover', { category: item.title })}
+                >
                   <Text style={styles.categoryIcon}>{item.icon}</Text>
                   <Text style={styles.categoryText}>{item.title}</Text>
                 </TouchableOpacity>

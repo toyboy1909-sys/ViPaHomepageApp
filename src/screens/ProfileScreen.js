@@ -69,7 +69,10 @@ export default function ProfileScreen({ navigation }) {
       <Text style={styles.email}>{profile?.email}</Text>
       <Text style={styles.role}>Rolle: {profile?.role}</Text>
 
-      <TouchableOpacity style={styles.button}>
+      <TouchableOpacity 
+        style={styles.button}
+        onPress={() => navigation.navigate('EditProfile', { profile })}
+      >
         <Text style={styles.buttonText}>Profil bearbeiten</Text>
       </TouchableOpacity>
 

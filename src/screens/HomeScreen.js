@@ -1,14 +1,13 @@
 import React from 'react';
 import {
+  KeyboardAvoidingView,
+  Platform,
   View,
   Text,
-  StyleSheet,
   TextInput,
   FlatList,
   TouchableOpacity,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform
+  StyleSheet,
 } from 'react-native';
 import colors from '../theme/colors';
 
@@ -26,59 +25,62 @@ const events = [
   { id: '3', title: 'Camping Wochenende', date: '01.09.2025', location: 'Schwarzwald' },
 ];
 
-export default function HomeScreen({ navigation }) {
+export default function HomeScreen() {
+  const renderEvent = ({ item }) => (
+    <View style={styles.eventItem}>
+      <Text style={styles.eventTitle}>{item.title}</Text>
+      <Text style={styles.eventDetails}>{item.date} – {item.location}</Text>
+    </View>
+  );
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={{ flex: 1 }}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 80}
     >
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Text style={styles.header}>Willkommen bei ViPa</Text>
+      <FlatList
+        data={events}
+        keyExtractor={(item) => item.id}
+        renderItem={renderEvent}
+        ListHeaderComponent={
+          <>
+            <Text style={styles.header}>Willkommen bei ViPa</Text>
 
-        <TextInput
-          placeholder="Suche Events..."
-          style={styles.searchInput}
-          placeholderTextColor={colors.grayDark}
-        />
+            <TextInput
+              placeholder="Suche Events..."
+              style={styles.searchInput}
+              placeholderTextColor={colors.grayDark}
+            />
 
-        <Text style={styles.sectionTitle}>Kategorien</Text>
-        <FlatList
-          horizontal
-          data={categories}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <TouchableOpacity style={styles.categoryItem}>
-              <Text style={styles.categoryIcon}>{item.icon}</Text>
-              <Text style={styles.categoryText}>{item.title}</Text>
-            </TouchableOpacity>
-          )}
-          showsHorizontalScrollIndicator={false}
-        />
+            <Text style={styles.sectionTitle}>Kategorien</Text>
+            <FlatList
+              data={categories}
+              horizontal
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => (
+                <TouchableOpacity style={styles.categoryItem}>
+                  <Text style={styles.categoryIcon}>{item.icon}</Text>
+                  <Text style={styles.categoryText}>{item.title}</Text>
+                </TouchableOpacity>
+              )}
+              showsHorizontalScrollIndicator={false}
+              style={{ marginBottom: 20 }}
+            />
 
-        <Text style={styles.sectionTitle}>Empfohlene Events</Text>
-        <FlatList
-          data={events}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <View style={styles.eventItem}>
-              <Text style={styles.eventTitle}>{item.title}</Text>
-              <Text style={styles.eventDetails}>{item.date} – {item.location}</Text>
-            </View>
-          )}
-        />
-      </ScrollView>
+            <Text style={styles.sectionTitle}>Empfohlene Events</Text>
+          </>
+        }
+        contentContainerStyle={styles.container}
+      />
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flexGrow: 1,
+    padding: 16,
     backgroundColor: colors.background,
-    paddingHorizontal: 16,
-    paddingTop: 40,
-    paddingBottom: 40,
   },
   header: {
     fontSize: 26,

@@ -57,12 +57,14 @@ export default function ChatScreen() {
         .eq('id', userId)
         .single();
 
+      console.log('👤 Chat-Profil:', profileData); // <- HIER siehst du im Debug, was Supabase liefert
+
       if (profileError || !profileData) {
         Alert.alert('Fehler', 'Benutzername konnte nicht geladen werden.');
         return;
       }
 
-      const username = profileData.username ?? profileData.email; //Fallback
+      const username = profileData.username ?? profileData.email ?? 'Unbekannt'; //Fallback
       const role = profileData.role;
 
       const allowedRoles = ['free', 'premium', 'organizer'];

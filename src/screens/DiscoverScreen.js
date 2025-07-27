@@ -2,13 +2,12 @@ import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   TextInput,
   FlatList,
   TouchableOpacity,
-  Image,
   ActivityIndicator,
-  ScrollView,
+  StyleSheet,
+  Image,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
@@ -36,12 +35,11 @@ export default function DiscoverScreen({ navigation }) {
         .select('*')
         .order('date', { ascending: true });
 
-      if (error) {
-        console.error('Fehler beim Laden der Events:', error.message);
-      } else {
+      if (!error && data) {
         setEvents(data);
+      } else {
+        console.error('Fehler beim Laden der Events:', error?.message);
       }
-
       setLoading(false);
     };
 
@@ -56,6 +54,21 @@ export default function DiscoverScreen({ navigation }) {
       .includes(searchQuery.toLowerCase());
     return matchCategory && matchSearch;
   });
+
+  const renderEvent = ({ item }) => (
+    <TouchableOpacity
+      style={styles.eventItem}
+      onPress={() => navigation.navigate('EventDetail', { event: item })}
+    >
+      {item.image_url && (
+        <Image source={{ uri: item.image_url }} style={styles.eventImage} />
+      )}
+      <Text style={styles.eventTitle}>{item.title}</Text>
+      <Text style={styles.eventDetails}>
+        {item.date} – {item.location}
+      </Text>
+    </TouchableOpacity>
+  );
 
   if (loading) {
     return (
@@ -72,84 +85,78 @@ export default function DiscoverScreen({ navigation }) {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 80}
     >
-      <ScrollView
+      <FlatList
+        data={filteredEvents}
+        keyExtractor={(item) => item.id.toString()}
+        renderItem={renderEvent}
+        ListHeaderComponent={
+          <View style={styles.headerContainer}>
+            <Text style={styles.header}>Entdecken</Text>
+
+            <TextInput
+              placeholder="Suche Events..."
+              style={styles.searchInput}
+              placeholderTextColor={colors.grayDark}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+
+            <FlatList
+              data={categories}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  style={[
+                    styles.categoryButton,
+                    selectedCategory === item.title &&
+                      styles.categoryButtonActive,
+                  ]}
+                  onPress={() => setSelectedCategory(item.title)}
+                >
+                  <Text
+                    style={[
+                      styles.categoryText,
+                      selectedCategory === item.title &&
+                        styles.categoryTextActive,
+                    ]}
+                  >
+                    {item.title}
+                  </Text>
+                </TouchableOpacity>
+              )}
+              style={styles.categoriesList}
+            />
+
+            <Text style={styles.sectionTitle}>Ergebnisse</Text>
+          </View>
+        }
         contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={styles.header}>Entdecken</Text>
-
-        <TextInput
-          placeholder="Suche Events..."
-          style={styles.searchInput}
-          placeholderTextColor={colors.grayDark}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-        />
-
-        <FlatList
-          data={categories}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <TouchableOpacity
-              style={[
-                styles.categoryButton,
-                selectedCategory === item.title && styles.categoryButtonActive,
-              ]}
-              onPress={() => setSelectedCategory(item.title)}
-            >
-              <Text
-                style={[
-                  styles.categoryText,
-                  selectedCategory === item.title && styles.categoryTextActive,
-                ]}
-              >
-                {item.title}
-              </Text>
-            </TouchableOpacity>
-          )}
-          style={styles.categoriesList}
-        />
-
-        {filteredEvents.map((item) => (
-          <TouchableOpacity
-            key={item.id}
-            style={styles.eventItem}
-            onPress={() => {
-              navigation.navigate('EventDetail', { event: item });
-            }}
-          >
-            {item.image_url ? (
-              <Image
-                source={{ uri: item.image_url }}
-                style={styles.eventImage}
-                resizeMode="cover"
-              />
-            ) : null}
-            <Text style={styles.eventTitle}>{item.title}</Text>
-            <Text style={styles.eventDetails}>
-              {item.date} – {item.location}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+      />
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
+    padding: 16,
     backgroundColor: colors.background,
-    paddingHorizontal: 16,
-    paddingTop: 40,
-    paddingBottom: 40,
+  },
+  headerContainer: {
+    marginBottom: 16,
   },
   header: {
     fontSize: 26,
     fontWeight: 'bold',
     color: colors.primary,
     marginBottom: 16,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginTop: 16,
+    color: colors.primary,
   },
   searchInput: {
     backgroundColor: colors.grayLight,
@@ -194,15 +201,15 @@ const styles = StyleSheet.create({
     color: colors.grayDark,
     marginTop: 4,
   },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   eventImage: {
     width: '100%',
     height: 180,
     borderRadius: 8,
     marginBottom: 10,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });

@@ -1,21 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   View,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
   Alert,
-  ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../supabase/supabaseClient';
 import colors from '../theme/colors';
 import { useGoogleAuth } from '../utils/googleAuth';
+import Screen from '../components/Screen';
 
-// 👇 Login-Daten speichern/laden
+// Login-Daten speichern/laden
 import {
   saveLoginCredentials,
   loadLoginCredentials,
@@ -43,25 +41,20 @@ export default function LoginScreen({ navigation }) {
       Alert.alert('Fehler', 'Bitte Email und Passwort eingeben!');
       return;
     }
-
     setLoading(true);
-
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-
       if (error) {
         console.error('Auth-Error:', error);
         Alert.alert('Fehler beim Login', error.message);
         return;
       }
-
       if (!data || !data.session || !data.user) {
         Alert.alert('Login fehlgeschlagen', 'Zugangsdaten falsch oder Account nicht bestätigt.');
         return;
       }
 
       const userId = data.user.id;
-
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
         .select('*')
@@ -75,13 +68,9 @@ export default function LoginScreen({ navigation }) {
       }
 
       await saveLoginCredentials(email, password);
-
       console.log('✅ Login erfolgreich, Benutzername:', profile.username);
       Alert.alert('Erfolgreich eingeloggt!', `Willkommen ${profile.username || ''}`);
-
-      // ❌ Kein manuelles Navigation nötig! Session wird vom AppNavigator erkannt.
-      // navigation.reset({ index: 0, routes: [{ name: 'Tabs' }] });
-
+      // Keine Navigation nötig – AppNavigator reagiert auf Session.
     } catch (err) {
       console.error('Login Exception:', err);
       Alert.alert('Fehler', 'Es ist ein unerwarteter Fehler aufgetreten.');
@@ -91,69 +80,56 @@ export default function LoginScreen({ navigation }) {
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
-    >
-      <ScrollView contentContainerStyle={styles.innerContainer} keyboardShouldPersistTaps="handled">
-        <Text style={styles.header}>ViPa Login</Text>
+    <Screen padBottom={false} contentContainerStyle={styles.innerContainer}>
+      <Text style={styles.header}>ViPa Login</Text>
 
+      <TextInput
+        placeholder="Email"
+        value={email}
+        onChangeText={setEmail}
+        style={styles.input}
+        autoCapitalize="none"
+        keyboardType="email-address"
+        textContentType="emailAddress"
+        autoComplete="email"
+        placeholderTextColor={colors.grayDark}
+        returnKeyType="next"
+      />
+
+      <View style={styles.passwordContainer}>
         <TextInput
-          placeholder="Email"
-          value={email}
-          onChangeText={setEmail}
-          style={styles.input}
-          autoCapitalize="none"
-          keyboardType="email-address"
+          placeholder="Passwort"
+          value={password}
+          onChangeText={setPassword}
+          style={styles.passwordInput}
+          secureTextEntry={!showPassword}
           placeholderTextColor={colors.grayDark}
+          textContentType="password"
+          autoComplete="password"
+          returnKeyType="done"
+          onSubmitEditing={handleLogin}
         />
-
-        <View style={styles.passwordContainer}>
-          <TextInput
-            placeholder="Passwort"
-            value={password}
-            onChangeText={setPassword}
-            style={styles.passwordInput}
-            secureTextEntry={!showPassword}
-            placeholderTextColor={colors.grayDark}
-          />
-          <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-            <Ionicons
-              name={showPassword ? 'eye-off' : 'eye'}
-              size={24}
-              color={colors.grayDark}
-            />
-          </TouchableOpacity>
-        </View>
-
-        <TouchableOpacity
-          style={styles.button}
-          onPress={handleLogin}
-          disabled={loading}
-        >
-          <Text style={styles.buttonText}>{loading ? 'Bitte warten...' : 'Einloggen'}</Text>
+        <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+          <Ionicons name={showPassword ? 'eye-off' : 'eye'} size={24} color={colors.grayDark} />
         </TouchableOpacity>
+      </View>
 
-        <TouchableOpacity
-          style={[styles.button, { backgroundColor: '#4285F4' }]}
-          onPress={promptAsync}
-        >
-          <Text style={styles.buttonText}>Mit Google einloggen</Text>
-        </TouchableOpacity>
+      <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={loading}>
+        <Text style={styles.buttonText}>{loading ? 'Bitte warten...' : 'Einloggen'}</Text>
+      </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => navigation.navigate('Register')}>
-          <Text style={styles.link}>Noch kein Konto? Registrieren</Text>
-        </TouchableOpacity>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <TouchableOpacity style={[styles.button, { backgroundColor: '#4285F4' }]} onPress={promptAsync}>
+        <Text style={styles.buttonText}>Mit Google einloggen</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity onPress={() => navigation.navigate('Register')}>
+        <Text style={styles.link}>Noch kein Konto? Registrieren</Text>
+      </TouchableOpacity>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   innerContainer: {
     flexGrow: 1,
     justifyContent: 'center',

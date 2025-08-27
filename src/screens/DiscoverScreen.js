@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+// src/screens/DiscoverScreen.js
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,18 +9,19 @@ import {
   ActivityIndicator,
   StyleSheet,
   Image,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import colors from '../theme/colors';
 import { supabase } from '../supabase/supabaseClient';
+import Screen from '../components/Screen';
 
 export default function DiscoverScreen({ route, navigation }) {
-  const { category } = route.params || {};
+  const initialCategory = route?.params?.category || 'Alle';
+
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState(category || 'Alle');
+  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
 
   const categories = [
     { id: '1', title: 'Alle' },
@@ -30,43 +32,75 @@ export default function DiscoverScreen({ route, navigation }) {
     { id: '6', title: 'Events' },
   ];
 
+  // Falls man erneut mit neuer Kategorie auf diesen Screen navigiert
   useEffect(() => {
-    const fetchEvents = async () => {
-      const { data, error } = await supabase
-        .from('events')
-        .select('*')
-        .order('date', { ascending: true });
+    const cat = route?.params?.category;
+    if (cat && cat !== selectedCategory) setSelectedCategory(cat);
+  }, [route?.params?.category]);
 
-      if (!error && data) {
-        setEvents(data);
-      } else {
-        console.error('Fehler beim Laden der Events:', error?.message);
-      }
+  const fetchEvents = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('events')
+      .select('*')
+      .order('date', { ascending: true });
 
-      setLoading(false);
-    };
-
-    fetchEvents();
+    if (error) {
+      console.error('Fehler beim Laden der Events:', error?.message);
+      setEvents([]);
+    } else {
+      setEvents(Array.isArray(data) ? data : []);
+    }
   }, []);
 
-  const filteredEvents = events.filter((event) => {
-    const matchCategory = selectedCategory === 'Alle' || event.category === selectedCategory;
-    const matchSearch = event.title.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchCategory && matchSearch;
-  });
+  useEffect(() => {
+    (async () => {
+      setLoading(true);
+      await fetchEvents();
+      setLoading(false);
+    })();
+  }, [fetchEvents]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await fetchEvents();
+    setRefreshing(false);
+  }, [fetchEvents]);
+
+  const filteredEvents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return events.filter((event) => {
+      const matchCategory =
+        selectedCategory === 'Alle' ||
+        (event?.category || '').toLowerCase() === selectedCategory.toLowerCase();
+
+      const title = (event?.title || '').toLowerCase();
+      const matchSearch = !q || title.includes(q);
+
+      return matchCategory && matchSearch;
+    });
+  }, [events, selectedCategory, searchQuery]);
 
   const renderEvent = ({ item }) => (
     <TouchableOpacity
       style={styles.eventItem}
       onPress={() => navigation.navigate('EventDetail', { event: item })}
     >
-      {item.image_url && (
+      {item?.image_url ? (
         <Image source={{ uri: item.image_url }} style={styles.eventImage} />
-      )}
-      <Text style={styles.eventTitle}>{item.title}</Text>
-      <Text style={styles.eventDetails}>
-        {item.date} – {item.location}
+      ) : null}
+
+      <Text style={styles.eventTitle} numberOfLines={1}>
+        {item?.title || 'Ohne Titel'}
       </Text>
+      <Text style={styles.eventDetails}>
+        {(item?.date || '').toString()} – {item?.location || 'Ort folgt'}
+      </Text>
+
+      {item?.category ? (
+        <View style={styles.tag}>
+          <Text style={styles.tagText}>{item.category}</Text>
+        </View>
+      ) : null}
     </TouchableOpacity>
   );
 
@@ -74,21 +108,29 @@ export default function DiscoverScreen({ route, navigation }) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={{ marginTop: 10 }}>Lade Events...</Text>
+        <Text style={{ marginTop: 10, color: colors.text }}>Lade Events...</Text>
       </View>
     );
   }
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 80}
-    >
+    <Screen scroll={false} style={{ backgroundColor: colors.background }}>
       <FlatList
+        style={{ flex: 1 }}
         data={filteredEvents}
-        keyExtractor={(item) => item.id.toString()}
+        keyExtractor={(item, idx) =>
+          item?.id?.toString?.() ?? `${item?.title ?? 'event'}-${idx}`
+        }
         renderItem={renderEvent}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        ListEmptyComponent={
+          <View style={{ padding: 24 }}>
+            <Text style={{ color: colors.text }}>
+              Keine Ergebnisse. Ändere Suche oder Kategorie.
+            </Text>
+          </View>
+        }
         ListHeaderComponent={
           <View style={styles.headerContainer}>
             <Text style={styles.header}>Entdecken</Text>
@@ -132,7 +174,7 @@ export default function DiscoverScreen({ route, navigation }) {
         }
         contentContainerStyle={styles.container}
       />
-    </KeyboardAvoidingView>
+    </Screen>
   );
 }
 
@@ -185,7 +227,7 @@ const styles = StyleSheet.create({
   },
   eventItem: {
     backgroundColor: colors.grayLight,
-    borderRadius: 8,
+    borderRadius: 10,
     padding: 16,
     marginBottom: 12,
   },
@@ -202,8 +244,21 @@ const styles = StyleSheet.create({
   eventImage: {
     width: '100%',
     height: 180,
-    borderRadius: 8,
+    borderRadius: 10,
     marginBottom: 10,
+  },
+  tag: {
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    backgroundColor: colors.background,
+  },
+  tagText: {
+    fontSize: 12,
+    color: colors.primary,
+    fontWeight: '600',
   },
   loadingContainer: {
     flex: 1,

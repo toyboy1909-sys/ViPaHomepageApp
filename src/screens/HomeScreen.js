@@ -1,7 +1,6 @@
-import React from 'react';
+// src/screens/HomeScreen.js
+import React, { useMemo, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   View,
   Text,
   TextInput,
@@ -10,40 +9,65 @@ import {
   StyleSheet,
 } from 'react-native';
 import colors from '../theme/colors';
+import Screen from '../components/Screen';
 
 const categories = [
   { id: '1', title: 'Konzerte', icon: '🎤' },
-  { id: '2', title: 'Sport', icon: '🏀' },
-  { id: '3', title: 'Camping', icon: '🏕️' },
-  { id: '4', title: 'Urlaub', icon: '✈️' },
-  { id: '5', title: 'Events', icon: '🎉' },
+  { id: '2', title: 'Sport',    icon: '🏀' },
+  { id: '3', title: 'Camping',  icon: '🏕️' },
+  { id: '4', title: 'Urlaub',   icon: '✈️' },
+  { id: '5', title: 'Events',   icon: '🎉' },
 ];
 
-const events = [
-  { id: '1', title: 'Open Air Konzert', date: '12.08.2025', location: 'Berlin' },
-  { id: '2', title: 'Basketball Turnier', date: '22.08.2025', location: 'München' },
-  { id: '3', title: 'Camping Wochenende', date: '01.09.2025', location: 'Schwarzwald' },
+// Demo-Empfehlungen (IDs sind Strings – ok; EventDetailScreen hat UUID-Guard)
+const recommended = [
+  { id: '1', title: 'Open Air Konzert',     date: '12.08.2025', location: 'Berlin',  category: 'Konzerte' },
+  { id: '2', title: 'Basketball Turnier',   date: '22.08.2025', location: 'München', category: 'Sport' },
+  { id: '3', title: 'Camping Wochenende',   date: '01.09.2025', location: 'Schwarzwald', category: 'Camping' },
 ];
 
 export default function HomeScreen({ navigation }) {
+  const [search, setSearch] = useState('');
+
+  // Robuster Wechsel in den Discover-Tab (funktioniert in/außerhalb der Tabs)
+  const goToDiscover = (category) => {
+    const canNavigateDirect =
+      navigation?.getState?.()?.routeNames?.includes?.('Discover');
+
+    if (canNavigateDirect) {
+      navigation.navigate('Discover', { category });
+    } else {
+      navigation.navigate('Tabs', { screen: 'Discover', params: { category } });
+    }
+  };
+
+  const filteredRecommended = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return recommended;
+    return recommended.filter((e) =>
+      (e.title || '').toLowerCase().includes(q) ||
+      (e.location || '').toLowerCase().includes(q) ||
+      (e.category || '').toLowerCase().includes(q)
+    );
+  }, [search]);
+
   const renderEvent = ({ item }) => (
     <TouchableOpacity
       style={styles.eventItem}
       onPress={() => navigation.navigate('EventDetail', { event: item })}
     >
       <Text style={styles.eventTitle}>{item.title}</Text>
-      <Text style={styles.eventDetails}>{item.date} – {item.location}</Text>
-    </TouchableOpacity>    
+      <Text style={styles.eventDetails}>
+        {item.date} – {item.location}
+      </Text>
+    </TouchableOpacity>
   );
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={{ flex: 1 }}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 80}
-    >
+    <Screen scroll={false}>
       <FlatList
-        data={events}
+        style={{ flex: 1 }}
+        data={filteredRecommended}
         keyExtractor={(item) => item.id}
         renderItem={renderEvent}
         ListHeaderComponent={
@@ -54,23 +78,26 @@ export default function HomeScreen({ navigation }) {
               placeholder="Suche Events..."
               style={styles.searchInput}
               placeholderTextColor={colors.grayDark}
+              value={search}
+              onChangeText={setSearch}
             />
 
             <Text style={styles.sectionTitle}>Kategorien</Text>
-            <FlatList
+            <FlatList 
               data={categories}
               horizontal
               keyExtractor={(item) => item.id}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingVertical: 4 }}
               renderItem={({ item }) => (
                 <TouchableOpacity
                   style={styles.categoryItem}
-                  onPress={() => navigation.navigate('Discover', { category: item.title })}
+                  onPress={() => goToDiscover(item.title)}
                 >
                   <Text style={styles.categoryIcon}>{item.icon}</Text>
                   <Text style={styles.categoryText}>{item.title}</Text>
                 </TouchableOpacity>
               )}
-              showsHorizontalScrollIndicator={false}
               style={{ marginBottom: 20 }}
             />
 
@@ -79,7 +106,7 @@ export default function HomeScreen({ navigation }) {
         }
         contentContainerStyle={styles.container}
       />
-    </KeyboardAvoidingView>
+    </Screen>
   );
 }
 
@@ -110,11 +137,12 @@ const styles = StyleSheet.create({
   },
   categoryItem: {
     backgroundColor: colors.grayLight,
-    borderRadius: 8,
+    borderRadius: 10,
     padding: 12,
     marginRight: 12,
     alignItems: 'center',
     justifyContent: 'center',
+    minWidth: 92,
   },
   categoryIcon: {
     fontSize: 24,
@@ -123,10 +151,11 @@ const styles = StyleSheet.create({
     marginTop: 4,
     color: colors.text,
     fontSize: 14,
+    fontWeight: '600',
   },
   eventItem: {
     backgroundColor: colors.grayLight,
-    borderRadius: 8,
+    borderRadius: 10,
     padding: 16,
     marginBottom: 12,
   },

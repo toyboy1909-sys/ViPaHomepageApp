@@ -20,27 +20,21 @@ export default function AppNavigator() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const checkSession = async () => {
+    const init = async () => {
       const { data, error } = await supabase.auth.getSession();
-      if (error) {
-        console.error('❌ Fehler beim Laden der Session:', error.message);
-      }
+      if (error) console.error('❌ Session-Fehler:', error.message);
       setSession(data?.session ?? null);
       setLoading(false);
     };
-
-    checkSession();
+    init();
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
     });
-
-    return () => {
-      listener.subscription.unsubscribe();
-    };
+    return () => listener.subscription.unsubscribe();
   }, []);
 
-  if (loading) return null; // oder ein Spinner, wenn du magst
+  if (loading) return null; // optional: Loader anzeigen
 
   return (
     <NavigationContainer>
@@ -48,10 +42,11 @@ export default function AppNavigator() {
         {session ? (
           <>
             <Stack.Screen name="Tabs" component={TabNavigator} />
-            <Stack.Screen name="EventDetailScreen" component={EventDetailScreen} />
-            <Stack.Screen name="CreateEvent" component={CreateEventScreen} options={{ title: 'Event erstellen' }} />
-            <Stack.Screen name="MyEvents" component={MyEventsScreen} options={{ title: 'Meine Events' }} />
-            <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Profil bearbeiten' }} />
+            <Stack.Screen name="EventDetail" component={EventDetailScreen} />
+            <Stack.Screen name="CreateEvent" component={CreateEventScreen} />
+            <Stack.Screen name="MyEvents" component={MyEventsScreen} />
+            <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+            <Stack.Screen name="CreatePost" component={CreatePostScreen} />
           </>
         ) : (
           <>

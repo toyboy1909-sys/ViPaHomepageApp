@@ -1,24 +1,23 @@
 import React, { useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   View,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
   Alert,
-  ScrollView
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../supabase/supabaseClient';
 import colors from '../theme/colors';
+import Screen from '../components/Screen';
 
 export default function RegisterScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [username, setUsername] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleRegister = async () => {
     if (!email || !password || !username) {
@@ -27,6 +26,8 @@ export default function RegisterScreen({ navigation }) {
     }
 
     try {
+      setLoading(true);
+
       const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
         email,
         password,
@@ -39,27 +40,27 @@ export default function RegisterScreen({ navigation }) {
 
       let userId = signUpData?.user?.id;
 
-      // Falls user direkt nicht zurückkommt, Session holen
+      // Falls keine Session/User direkt zurückkommt (E-Mail-Bestätigung aktiv)
       if (!userId) {
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError || !sessionData?.session?.user?.id) {
-          Alert.alert('Fehler', 'Registrierung erfolgreich, aber Benutzer-ID konnte nicht ermittelt werden.');
-          return;
-        }
-        userId = sessionData.session.user.id;
+        const { data: sessionData } = await supabase.auth.getSession();
+        userId = sessionData?.session?.user?.id || null;
       }
 
-      // Profil in Tabelle speichern
-      const { error: insertError } = await supabase.from('profiles').insert({
-        id: userId,
-        email: email,
-        username,
-        role: 'free', // optional, falls du das dort auch setzen willst
-      });
-
-      if (insertError) {
-        console.error('Insert error:', insertError);
-        Alert.alert('Profil-Fehler', 'Registrierung war erfolgreich, aber dein Profil konnte nicht gespeichert werden.');
+      // Profil anlegen (wenn ID bekannt)
+      if (userId) {
+        const { error: insertError } = await supabase.from('profiles').insert({
+          id: userId,
+          email,
+          username,
+          role: 'free',
+        });
+        if (insertError) {
+          console.error('Insert error:', insertError);
+          Alert.alert(
+            'Profil-Fehler',
+            'Registrierung war erfolgreich, aber dein Profil konnte nicht gespeichert werden.'
+          );
+        }
       }
 
       Alert.alert(
@@ -70,72 +71,68 @@ export default function RegisterScreen({ navigation }) {
     } catch (err) {
       console.error('Registrierungsfehler:', err);
       Alert.alert('Fehler', 'Ein unerwarteter Fehler ist aufgetreten.');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 80}
-    >
-      <ScrollView contentContainerStyle={styles.innerContainer} keyboardShouldPersistTaps="handled">
-        <Text style={styles.header}>Registrieren</Text>
+    <Screen padBottom={false} contentContainerStyle={styles.innerContainer}>
+      <Text style={styles.header}>Registrieren</Text>
 
+      <TextInput
+        placeholder="Benutzername"
+        value={username}
+        onChangeText={setUsername}
+        style={styles.input}
+        autoCapitalize="none"
+        placeholderTextColor={colors.grayDark}
+        returnKeyType="next"
+      />
+
+      <TextInput
+        placeholder="Email"
+        value={email}
+        onChangeText={setEmail}
+        style={styles.input}
+        autoCapitalize="none"
+        keyboardType="email-address"
+        textContentType="emailAddress"
+        autoComplete="email"
+        placeholderTextColor={colors.grayDark}
+        returnKeyType="next"
+      />
+
+      <View style={styles.passwordContainer}>
         <TextInput
-          placeholder="Benutzername"
-          value={username}
-          onChangeText={setUsername}
-          style={styles.input}
-          autoCapitalize="none"
+          placeholder="Passwort"
+          value={password}
+          onChangeText={setPassword}
+          style={styles.passwordInput}
+          secureTextEntry={!showPassword}
           placeholderTextColor={colors.grayDark}
+          textContentType="password"
+          autoComplete="password"
+          returnKeyType="done"
+          onSubmitEditing={handleRegister}
         />
-
-        <TextInput
-          placeholder="Email"
-          value={email}
-          onChangeText={setEmail}
-          style={styles.input}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          placeholderTextColor={colors.grayDark}
-        />
-
-        <View style={styles.passwordContainer}>
-          <TextInput
-            placeholder="Passwort"
-            value={password}
-            onChangeText={setPassword}
-            style={styles.passwordInput}
-            secureTextEntry={!showPassword}
-            placeholderTextColor={colors.grayDark}
-          />
-          <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-            <Ionicons
-              name={showPassword ? 'eye-off' : 'eye'}
-              size={24}
-              color={colors.grayDark}
-            />
-          </TouchableOpacity>
-        </View>
-
-        <TouchableOpacity style={styles.button} onPress={handleRegister}>
-          <Text style={styles.buttonText}>Konto erstellen</Text>
+        <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+          <Ionicons name={showPassword ? 'eye-off' : 'eye'} size={24} color={colors.grayDark} />
         </TouchableOpacity>
+      </View>
 
-        <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-          <Text style={styles.link}>Schon ein Konto? Einloggen</Text>
-        </TouchableOpacity>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <TouchableOpacity style={styles.button} onPress={handleRegister} disabled={loading}>
+        <Text style={styles.buttonText}>{loading ? 'Bitte warten...' : 'Konto erstellen'}</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+        <Text style={styles.link}>Schon ein Konto? Einloggen</Text>
+      </TouchableOpacity>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   innerContainer: {
     flexGrow: 1,
     justifyContent: 'center',

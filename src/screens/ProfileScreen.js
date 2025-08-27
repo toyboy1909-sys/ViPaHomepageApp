@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -7,129 +7,139 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
-  FlatList,
 } from 'react-native';
 import colors from '../theme/colors';
 import { supabase } from '../supabase/supabaseClient';
 import { deleteLoginCredentials } from '../utils/secureStore';
+import Screen from '../components/Screen';
 
 export default function ProfileScreen({ navigation }) {
+  const [authUser, setAuthUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+
   const [averageRating, setAverageRating] = useState(null);
   const [ratingCount, setRatingCount] = useState(0);
+
   const [points, setPoints] = useState(0);
   const [pointsHistory, setPointsHistory] = useState([]);
+
   const [myEvents, setMyEvents] = useState([]);
 
   useEffect(() => {
-    fetchProfile();
-    fetchRatings();
-    fetchPoints();
-    fetchPointsHistory();
-    fetchMyEvents();
+    (async () => {
+      try {
+        const { data: auth, error } = await supabase.auth.getUser();
+        if (error) console.warn('Session Error:', error.message);
+        const user = auth?.user || null;
+        setAuthUser(user);
+
+        if (user?.id) {
+          await Promise.all([
+            fetchProfile(user.id),
+            fetchRatings(user.id),
+            fetchPoints(user.id),
+            fetchPointsHistory(user.id),
+            fetchMyEvents(user.id),
+          ]);
+        }
+      } finally {
+        setLoading(false);
+      }
+    })();
   }, []);
 
-  const fetchProfile = async () => {
-    const { data: { user }, error } = await supabase.auth.getUser();
-    if (error || !user) {
-      console.error('Session Error:', error);
-      setLoading(false);
-      return;
-    }
-
-    const { data, error: profileError } = await supabase
+  const fetchProfile = async (userId) => {
+    const { data, error } = await supabase
       .from('profiles')
       .select('username, email, role')
-      .eq('id', user.id)
-      .single();
+      .eq('id', userId)
+      .maybeSingle();
 
-    if (profileError) {
-      console.error('Profil konnte nicht geladen werden:', profileError.message);
+    if (error) {
+      console.error('Profil konnte nicht geladen werden:', error.message);
+      setProfile(null);
     } else {
-      setProfile(data);
+      setProfile(data || null);
     }
-
-    setLoading(false);
   };
 
-  const fetchRatings = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
+  const fetchRatings = async (userId) => {
     const { data, error } = await supabase
       .from('ratings')
       .select('rating')
-      .eq('to_user_id', user.id);
+      .eq('to_user_id', userId);
 
     if (error) {
       console.error('Fehler beim Laden der Bewertungen:', error.message);
       return;
     }
-
-    if (data.length > 0) {
-      const sum = data.reduce((acc, curr) => acc + curr.rating, 0);
+    if (Array.isArray(data) && data.length) {
+      const sum = data.reduce((acc, curr) => acc + Number(curr.rating || 0), 0);
       setAverageRating((sum / data.length).toFixed(1));
       setRatingCount(data.length);
+    } else {
+      setAverageRating(null);
+      setRatingCount(0);
     }
   };
 
-  const fetchPoints = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
+  const fetchPoints = async (userId) => {
     const { data, error } = await supabase
       .from('user_points')
       .select('points')
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .maybeSingle();
 
     if (error) {
       console.error('Fehler beim Laden der Punkte:', error.message);
-    } else {
-      setPoints(data?.points || 0);
     }
+    setPoints(Number(data?.points || 0));
   };
 
-  const fetchPointsHistory = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
+  const fetchPointsHistory = async (userId) => {
     const { data, error } = await supabase
       .from('points_history')
       .select('points, reason, created_at')
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .order('created_at', { ascending: false });
 
     if (error) {
       console.error('Fehler beim Laden der Punkte-Historie:', error.message);
+      setPointsHistory([]);
     } else {
-      setPointsHistory(data || []);
+      setPointsHistory(Array.isArray(data) ? data : []);
     }
   };
 
-  const fetchMyEvents = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
+  const fetchMyEvents = async (userId) => {
+    // Events, die der Nutzer zugesagt hat
     const { data, error } = await supabase
       .from('rsvp')
       .select('event_id, events (id, title, date, location)')
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .eq('status', 'yes');
 
     if (error) {
       console.error('Fehler beim Laden meiner Events:', error.message);
+      setMyEvents([]);
       return;
     }
 
-    const events = data.map(entry => entry.events);
-    setMyEvents(events);
+    const list = (data || [])
+      .map((row) => row?.events)
+      .filter(Boolean);
+    setMyEvents(list);
   };
+
+  const canCreate = useMemo(() => {
+    const role = profile?.role;
+    return role === 'organizer' || role === 'premium'; // Organizer & Premium dürfen erstellen
+  }, [profile?.role]);
 
   const handleLogout = async () => {
     try {
-      await deleteLoginCredentials();
+      await deleteLoginCredentials?.(); // falls Funktion existiert
       await supabase.auth.signOut();
     } catch (error) {
       console.error('Logout-Fehler:', error.message);
@@ -139,30 +149,35 @@ export default function ProfileScreen({ navigation }) {
 
   if (loading) {
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { justifyContent: 'center' }]}>
         <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
 
+  const displayEmail = profile?.email || authUser?.email || '';
+
   return (
-    <View style={styles.container}>
-      <Image
-        source={require('../../assets/ViPaLogo.jpg')}
-        style={styles.avatar}
-        resizeMode="contain"
-      />
-      <Text style={styles.username}>{profile?.username || 'Benutzername fehlt'}</Text>
-      <Text style={styles.email}>{profile?.email}</Text>
-      <Text style={styles.role}>Rolle: {profile?.role}</Text>
-
-      {averageRating && (
-        <Text style={styles.rating}>
-          ⭐ {averageRating} ({ratingCount} Bewertungen)
+    <Screen>
+      <View style={{ alignItems: 'center' }}>
+        <Image
+          source={require('../../assets/ViPaLogo.jpg')}
+          style={styles.avatar}
+          resizeMode="contain"
+        />
+        <Text style={styles.username}>
+          {profile?.username || 'Benutzername fehlt'}
         </Text>
-      )}
+        <Text style={styles.email}>{displayEmail}</Text>
+        <Text style={styles.role}>Rolle: {profile?.role || '—'}</Text>
 
-      <Text style={styles.points}>👑 {points} Punkte</Text>
+        {averageRating && (
+          <Text style={styles.rating}>
+            ⭐ {averageRating} ({ratingCount} Bewertungen)
+          </Text>
+        )}
+        <Text style={styles.points}>👑 {points} Punkte</Text>
+      </View>
 
       <TouchableOpacity
         style={styles.button}
@@ -171,49 +186,52 @@ export default function ProfileScreen({ navigation }) {
         <Text style={styles.buttonText}>Profil bearbeiten</Text>
       </TouchableOpacity>
 
-      {profile?.role === 'organizer' && (
-        <>
-          <TouchableOpacity
-            style={styles.button}
-            onPress={() => navigation.navigate('CreateEvent', { user: profile })}
-          >
-            <Text style={styles.buttonText}>Neues Event erstellen</Text>
-          </TouchableOpacity>
+      <TouchableOpacity
+        style={styles.button}
+        onPress={() => {
+          if (canCreate) {
+            navigation.navigate('CreateEvent'); // User wird im Screen notfalls selbst geholt
+          } else {
+            navigation.navigate('Mitgliedschaft');
+          }
+        }}
+      >
+        <Text style={styles.buttonText}>Neues Event erstellen</Text>
+      </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.button}
-            onPress={() => navigation.navigate('MyEvents', { user: profile })}
-          >
-            <Text style={styles.buttonText}>Meine Events</Text>
-          </TouchableOpacity>
-        </>
-      )}
+      <TouchableOpacity
+        style={styles.button}
+        onPress={() => navigation.navigate('MyEvents', { user: profile })}
+      >
+        <Text style={styles.buttonText}>Meine Events</Text>
+      </TouchableOpacity>
 
       <TouchableOpacity style={[styles.button, styles.logoutButton]} onPress={handleLogout}>
         <Text style={styles.buttonText}>Logout</Text>
       </TouchableOpacity>
 
-      {/* ✅ Punkte-Historie */}
+      {/* Punkteverlauf */}
       <Text style={[styles.points, { marginTop: 20 }]}>🧾 Punkteverlauf</Text>
-      <FlatList
-        data={pointsHistory}
-        keyExtractor={(_, index) => index.toString()}
-        renderItem={({ item }) => (
-          <Text style={{ color: colors.text, marginVertical: 2 }}>
-            • {item.points > 0 ? '+' : ''}{item.points} – {item.reason} ({new Date(item.created_at).toLocaleDateString()})
+      {pointsHistory.length === 0 ? (
+        <Text style={{ color: colors.grayDark }}>Noch keine Punkteaktivitäten.</Text>
+      ) : (
+        pointsHistory.map((item, idx) => (
+          <Text key={idx} style={{ color: colors.text, marginVertical: 2 }}>
+            • {item.points > 0 ? '+' : ''}{item.points} – {item.reason || '—'} ({new Date(item.created_at).toLocaleDateString()})
           </Text>
-        )}
-      />
+        ))
+      )}
 
+      {/* Bestätigte Events */}
       {myEvents.length > 0 && (
-        <View style={{ marginTop: 30 }}>
+        <View style={{ marginTop: 30, width: '100%' }}>
           <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 8, color: colors.primary }}>
             ✅ Deine bestätigten Events:
           </Text>
-          {myEvents.map((event, index) => (
+          {myEvents.map((ev, index) => (
             <TouchableOpacity
-              key={event.id || index}
-              onPress={() => navigation.navigate('EventDetailScreen', { event })}
+              key={ev?.id || index}
+              onPress={() => navigation.navigate('EventDetail', { event: ev })} // ✅ korrekter Routenname
               style={{
                 backgroundColor: colors.grayLight,
                 padding: 12,
@@ -221,13 +239,20 @@ export default function ProfileScreen({ navigation }) {
                 marginBottom: 10,
               }}
             >
-              <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{event.title}</Text>
-              <Text style={{ color: colors.grayDark }}>{event.date} – {event.location}</Text>
+              <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>
+                {ev?.title || 'Event'}
+              </Text>
+              <Text style={{ color: colors.grayDark }}>
+                {(ev?.date || '').toString()} – {ev?.location || 'Ort folgt'}
+              </Text>
             </TouchableOpacity>
           ))}
         </View>
       )}
-    </View>
+
+      {/* kleiner Spacer (Screen addiert zusätzlich Tabbar-Höhe) */}
+      <View style={{ height: 8 }} />
+    </Screen>
   );
 }
 
@@ -236,7 +261,6 @@ const styles = StyleSheet.create({
     padding: 16,
     backgroundColor: colors.background,
     flex: 1,
-    alignItems: 'center',
   },
   avatar: {
     width: 120,
@@ -249,16 +273,19 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: colors.primary,
     marginBottom: 4,
+    textAlign: 'center',
   },
   email: {
     fontSize: 16,
     color: colors.grayDark,
     marginBottom: 4,
+    textAlign: 'center',
   },
   role: {
     fontSize: 16,
     color: colors.grayDark,
     marginBottom: 4,
+    textAlign: 'center',
   },
   rating: {
     fontSize: 16,
@@ -276,9 +303,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     paddingVertical: 12,
     paddingHorizontal: 24,
-    borderRadius: 8,
+    borderRadius: 10,
     marginTop: 12,
-    width: '80%',
+    width: '100%',
     alignItems: 'center',
   },
   buttonText: {
